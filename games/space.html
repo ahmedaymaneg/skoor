@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>حرب الفضاء — سكور</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body class="gamepage">
+<div class="gwrap">
+  <header class="ghead" id="ghead"></header>
+  <div class="stage" id="stage"><canvas id="cv"></canvas></div>
+  <div class="ghint" id="ghint"></div>
+</div>
+<script type="module">
+import { startGame, fitCanvas, clamp } from '../assets/shell.js';
+
+const s = await startGame('space', { hint: 'حرّك المركبة بصباعك أو بالماوس. النار بترمي لوحدها.' });
+const cv = document.getElementById('cv');
+let W = 360, H = 540, ctx = cv.getContext('2d');
+let ship = { x: 0, y: 0, w: 34, h: 34 };
+let bullets = [], enemies = [], stars = [], score = 0, lives = 3, running = false, last = 0;
+let fireT = 0, spawnT = 0, wave = 1, t = 0;
+
+function layout(){
+  const r = fitCanvas(cv);
+  W = r.w; H = r.h; ctx = r.ctx;
+  ship.x = W / 2; ship.y = H - 60;
+  stars = Array.from({ length: 60 }, () => ({ x: Math.random()*W, y: Math.random()*H, r: Math.random()*1.6 + .4, v: Math.random()*40 + 20 }));
+  draw();
+}
+function start(){
+  bullets = []; enemies = []; score = 0; lives = 3; wave = 1; fireT = 0; spawnT = 0; t = 0;
+  ship.x = W/2; ship.y = H - 60; running = true; last = performance.now();
+  s.setScore(0);
+  requestAnimationFrame(loop);
+}
+function loop(now){
+  const dt = Math.min(0.033, (now - last)/1000); last = now;
+  if (!running) return;
+  t += dt;
+  for (const st of stars) { st.y += st.v * dt; if (st.y > H) { st.y = 0; st.x = Math.random()*W; } }
+  fireT -= dt;
+  if (fireT <= 0) { bullets.push({ x: ship.x, y: ship.y - 20, vy: -520 }); fireT = 0.24; }
+  spawnT -= dt;
+  if (spawnT <= 0) {
+    wave = 1 + Math.floor(score / 300);
+    spawnT = Math.max(0.35, 1.0 - wave * 0.08);
+    enemies.push({ x: 30 + Math.random() * (W - 60), y: -30, vy: 60 + wave * 14 + Math.random()*30, hp: 1, r: 16 });
+  }
+  for (const b of bullets) b.y += b.vy * dt;
+  bullets = bullets.filter(b => b.y > -20);
+  for (const e of enemies) e.y += e.vy * dt;
+  // hits
+  for (const e of enemies) {
+    for (const b of bullets) {
+      if (b.dead) continue;
+      if (Math.abs(b.x - e.x) < e.r && Math.abs(b.y - e.y) < e.r) { e.dead = true; b.dead = true; score += 25; s.setScore(score); break; }
+    }
+  }
+  bullets = bullets.filter(b => !b.dead);
+  // enemy reaching ship / bottom
+  for (const e of enemies) {
+    if (!e.dead && Math.abs(e.x - ship.x) < e.r + ship.w/2 && Math.abs(e.y - ship.y) < e.r + ship.h/2) { e.dead = true; hit(); }
+    else if (!e.dead && e.y > H + 30) { e.dead = true; hit(); }
+  }
+  enemies = enemies.filter(e => !e.dead);
+  if (!running) return;
+  draw();
+  requestAnimationFrame(loop);
+}
+function hit(){
+  lives--; s.setBest(Math.max(0, score));
+  if (lives <= 0) { running = false; draw(); s.finish(score, { wave }); }
+}
+function draw(){
+  ctx.fillStyle = '#05060f'; ctx.fillRect(0, 0, W, H);
+  for (const st of stars) { ctx.fillStyle = 'rgba(255,255,255,' + (0.25 + st.r/3) + ')'; ctx.beginPath(); ctx.arc(st.x, st.y, st.r, 0, 7); ctx.fill(); }
+  // enemies
+  for (const e of enemies) {
+    ctx.save(); ctx.translate(e.x, e.y);
+    ctx.shadowColor = '#ff3d71'; ctx.shadowBlur = 14;
+    ctx.fillStyle = '#ff3d71';
+    ctx.beginPath();
+    ctx.moveTo(0, e.r); ctx.lineTo(-e.r, -e.r*0.7); ctx.lineTo(0, -e.r*0.3); ctx.lineTo(e.r, -e.r*0.7);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  // bullets
+  ctx.save(); ctx.shadowColor = '#00e0ff'; ctx.shadowBlur = 12; ctx.fillStyle = '#bff6ff';
+  for (const b of bullets) ctx.fillRect(b.x - 2, b.y - 10, 4, 14);
+  ctx.restore();
+  // ship
+  ctx.save(); ctx.translate(ship.x, ship.y);
+  ctx.shadowColor = '#00e0ff'; ctx.shadowBlur = 18;
+  ctx.fillStyle = '#eafcff';
+  ctx.beginPath();
+  ctx.moveTo(0, -ship.h/2); ctx.lineTo(ship.w/2, ship.h/2); ctx.lineTo(0, ship.h/4); ctx.lineTo(-ship.w/2, ship.h/2);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#7c4dff';
+  ctx.beginPath(); ctx.arc(0, 0, 6, 0, 7); ctx.fill();
+  ctx.restore();
+  // hud
+  ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.font = '700 14px Tajawal, system-ui, sans-serif';
+  ctx.fillText('❤'.repeat(Math.max(0, lives)), W - 12, 24);
+  ctx.textAlign = 'left';
+  ctx.fillText('موجة ' + wave, 12, 24);
+}
+function moveTo(clientX, clientY){
+  const r = cv.getBoundingClientRect();
+  ship.x = clamp((clientX - r.left) * (W / r.width), 22, W - 22);
+  if (clientY != null) ship.y = clamp((clientY - r.top) * (H / r.height), 60, H - 30);
+}
+cv.addEventListener('pointermove', e => moveTo(e.clientX, e.clientY));
+cv.addEventListener('pointerdown', e => moveTo(e.clientX, e.clientY));
+cv.addEventListener('touchmove', e => { moveTo(e.touches[0].clientX, e.touches[0].clientY); e.preventDefault(); }, { passive: false });
+window.addEventListener('keydown', e => {
+  const step = 26;
+  if (e.key === 'ArrowLeft') { ship.x = clamp(ship.x - step, 22, W-22); e.preventDefault(); }
+  if (e.key === 'ArrowRight') { ship.x = clamp(ship.x + step, 22, W-22); e.preventDefault(); }
+  if (e.key === 'ArrowUp') { ship.y = clamp(ship.y - step, 60, H-30); e.preventDefault(); }
+  if (e.key === 'ArrowDown') { ship.y = clamp(ship.y + step, 60, H-30); e.preventDefault(); }
+});
+s.onRestart(start);
+window.addEventListener('resize', layout);
+layout(); start();
+</script>
+</body>
+</html>
