@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>لعبة الذاكرة — سكور</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body class="gamepage">
+<div class="gwrap">
+  <header class="ghead" id="ghead"></header>
+  <div class="stage" id="stage">
+    <div class="domstage"><div class="memgrid" id="grid" style="grid-template-columns:repeat(4,1fr)"></div></div>
+  </div>
+  <div class="ghint" id="ghint"></div>
+</div>
+<script type="module">
+import { startGame } from '../assets/shell.js';
+
+const s = await startGame('memory', { hint: 'افتح كرتين. لو متشابهين بيفضلوا مكشوفين. خلّص بسرعة وبأقل محاولات.' });
+const gridEl = document.getElementById('grid');
+const ICONS = ['⚽','🚀','🍕','🎸','🐍','🏎️','🧩','🔥'];
+let deck = [], open = [], moves = 0, matched = 0, t0 = 0, timerId = null, lock = false, running = false;
+
+function reset(){
+  clearInterval(timerId);
+  deck = [...ICONS, ...ICONS].sort(() => Math.random() - 0.5).map((icon, i) => ({ i, icon, done: false }));
+  open = []; moves = 0; matched = 0; lock = false; running = true; t0 = Date.now();
+  render(); s.setScore(0);
+  timerId = setInterval(() => {
+    if (!running) return;
+    const sec = Math.floor((Date.now() - t0) / 1000);
+    s.setHint('المحاولات: ' + moves + ' — الوقت: ' + sec + ' ثانية');
+  }, 500);
+}
+function render(){
+  gridEl.innerHTML = deck.map(c => {
+    const shown = c.done || open.includes(c.i);
+    return `<div class="memcard${c.done ? ' done' : (shown ? ' flip' : '')}" data-i="${c.i}">${shown ? c.icon : '❓'}</div>`;
+  }).join('');
+}
+gridEl.onclick = e => {
+  const el = e.target.closest('.memcard'); if (!el || lock || !running) return;
+  const i = Number(el.dataset.i);
+  const card = deck.find(c => c.i === i);
+  if (!card || card.done || open.includes(i)) return;
+  open.push(i); render();
+  if (open.length === 2) {
+    moves++;
+    const [a, b] = open.map(k => deck.find(c => c.i === k));
+    if (a.icon === b.icon) {
+      a.done = b.done = true; matched++;
+      open = []; render();
+      if (matched === ICONS.length) {
+        running = false; clearInterval(timerId);
+        const sec = Math.max(1, Math.round((Date.now() - t0) / 1000));
+        const score = Math.max(50, 1000 - moves * 25 - sec * 4);
+        setTimeout(() => s.finish(score, { moves, seconds: sec }), 500);
+      }
+    } else {
+      lock = true;
+      setTimeout(() => { open = []; lock = false; render(); }, 650);
+    }
+  }
+};
+s.onRestart(reset);
+reset();
+</script>
+</body>
+</html>
