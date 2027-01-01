@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>٢٠٤٨ — سكور</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body class="gamepage">
+<div class="gwrap">
+  <header class="ghead" id="ghead"></header>
+  <div class="stage" id="stage">
+    <div class="domstage"><div class="b2048" id="board"></div></div>
+  </div>
+  <div class="ghint" id="ghint"></div>
+  <div class="gtouch"><button data-dir="l">◀</button><button data-dir="u">▲</button><button data-dir="d">▼</button><button data-dir="r">▶</button></div>
+</div>
+<script type="module">
+import { startGame } from '../assets/shell.js';
+
+const s = await startGame('2048', { hint: 'اسحب على الشاشة أو استخدم الأسهم. وصّل ٢٠٤٨.' });
+const board = document.getElementById('board');
+let grid, score, best2048, running;
+
+function reset(){
+  grid = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
+  score = 0; running = true; best2048 = false;
+  addTile(); addTile();
+  s.setScore(0); render();
+}
+function addTile(){
+  const free = [];
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (!grid[r][c]) free.push([r, c]);
+  if (!free.length) return;
+  const [r, c] = free[Math.floor(Math.random() * free.length)];
+  grid[r][c] = Math.random() < 0.9 ? 2 : 4;
+}
+function render(){
+  board.innerHTML = grid.flat().map(v => {
+    const cls = v === 0 ? 'v0' : (v <= 2048 ? 'v' + v : 'vbig');
+    return `<div class="cell2048 ${cls}">${v ? v.toLocaleString('ar-EG') : ''}</div>`;
+  }).join('');
+}
+function slide(row){
+  const nums = row.filter(v => v);
+  const out = [];
+  for (let i = 0; i < nums.length; i++) {
+    if (nums[i] === nums[i + 1]) { out.push(nums[i] * 2); score += nums[i] * 2; i++; }
+    else out.push(nums[i]);
+  }
+  while (out.length < 4) out.push(0);
+  return out;
+}
+function move(dir){
+  if (!running) return;
+  const before = JSON.stringify(grid);
+  const rot = { l: 0, u: 1, r: 2, d: 3 }[dir];
+  for (let k = 0; k < rot; k++) grid = grid[0].map((_, i) => grid.map(r => r[i]).reverse());
+  grid = grid.map(row => slide(row));
+  for (let k = 0; k < (4 - rot) % 4; k++) grid = grid[0].map((_, i) => grid.map(r => r[i]).reverse());
+  if (JSON.stringify(grid) !== before) {
+    addTile();
+    s.setScore(score);
+    render();
+    if (grid.flat().includes(2048) && !best2048) { best2048 = true; s.setHint('🎉 وصلت ٢٠٤٨! كمّل لرقم أكبر.'); }
+    if (!canMove()) { running = false; setTimeout(() => s.finish(score, { reached2048: best2048 }), 350); }
+  }
+}
+function canMove(){
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+    if (!grid[r][c]) return true;
+    if (c < 3 && grid[r][c] === grid[r][c + 1]) return true;
+    if (r < 3 && grid[r][c] === grid[r + 1][c]) return true;
+  }
+  return false;
+}
+document.querySelectorAll('[data-dir]').forEach(b => b.onclick = () => move(b.dataset.dir));
+window.addEventListener('keydown', e => {
+  const m = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd' }[e.key];
+  if (m) { move(m); e.preventDefault(); }
+});
+let sx = null, sy = null;
+board.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+board.addEventListener('touchend', e => {
+  if (sx == null) return;
+  const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+  move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u'));
+  sx = sy = null;
+}, { passive: true });
+s.onRestart(reset);
+reset();
+</script>
+</body>
+</html>
