@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>الطيور الطايرة — سكور</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body class="gamepage">
+<div class="gwrap">
+  <header class="ghead" id="ghead"></header>
+  <div class="stage" id="stage"><canvas id="cv"></canvas></div>
+  <div class="ghint" id="ghint"></div>
+</div>
+<script type="module">
+import { startGame, fitCanvas } from '../assets/shell.js';
+
+const s = await startGame('flyer', { hint: 'دوس في أي مكان (أو مسافة) عشان تطير. عدّي بين المواسير.' });
+const cv = document.getElementById('cv');
+let W = 360, H = 520, ctx = cv.getContext('2d');
+let bird, pipes, score, running, last, gap, speed, spawnT, started, ground;
+
+function layout(){
+  const r = fitCanvas(cv);
+  W = r.w; H = r.h; ctx = r.ctx;
+  ground = H * 0.12;
+  if (!running) { bird = bird || { x: W*0.3, y: H/2, vy: 0, r: 13, rot: 0 }; draw(); }
+}
+function start(){
+  bird = { x: W * 0.3, y: H * 0.42, vy: 0, r: 13, rot: 0 };
+  pipes = []; score = 0; running = true; started = false;
+  gap = Math.max(140, H * 0.28); speed = 165; spawnT = 0.7; last = performance.now();
+  s.setScore(0);
+  requestAnimationFrame(loop);
+}
+function flap(){
+  if (!running) return;
+  started = true;
+  bird.vy = -330;
+}
+function loop(now){
+  const dt = Math.min(0.033, (now - last)/1000); last = now;
+  if (!running) return;
+  if (started) {
+    bird.vy += 980 * dt;
+    bird.y += bird.vy * dt;
+    bird.rot = Math.max(-0.5, Math.min(1.1, bird.vy / 620));
+    spawnT -= dt;
+    if (spawnT <= 0) {
+      spawnT = Math.max(0.85, 1.55 - score * 0.006);
+      const margin = 60;
+      const top = margin + Math.random() * (H - gap - ground - margin * 2);
+      pipes.push({ x: W + 40, top, gap, passed: false });
+      speed = Math.min(280, speed + 2);
+    }
+    for (const p of pipes) p.x -= speed * dt;
+    pipes = pipes.filter(p => p.x > -70);
+    for (const p of (pipes || [])) {
+      if (!p.passed && p.x + 30 < bird.x) { p.passed = true; score += 10; s.setScore(score); }
+      const inX = bird.x + bird.r > p.x && bird.x - bird.r < p.x + 62;
+      if (inX && (bird.y - bird.r < p.top || bird.y + bird.r > p.top + p.gap)) return die();
+    }
+    if (bird.y + bird.r > H - ground || bird.y - bird.r < 0) return die();
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+function die(){
+  running = false;
+  draw();
+  s.finish(score, { pipes: pipes.length });
+}
+function draw(){
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#0b1030'); sky.addColorStop(0.6, '#14315e'); sky.addColorStop(1, '#0b3a4a');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  // pipes
+  for (const p of (pipes || [])) {
+    const grad = ctx.createLinearGradient(p.x, 0, p.x + 62, 0);
+    grad.addColorStop(0, '#1d9a63'); grad.addColorStop(.5, '#2fd07f'); grad.addColorStop(1, '#127a4c');
+    ctx.fillStyle = grad;
+    ctx.fillRect(p.x, 0, 62, p.top);
+    ctx.fillRect(p.x, p.top + p.gap, 62, H);
+    ctx.fillStyle = 'rgba(0,0,0,.25)';
+    ctx.fillRect(p.x, p.top - 14, 62, 14);
+    ctx.fillRect(p.x, p.top + p.gap, 62, 14);
+  }
+  // ground
+  ctx.fillStyle = '#0d2a24'; ctx.fillRect(0, H - ground, W, ground);
+  ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fillRect(0, H - ground, W, 2);
+  // bird
+  if (bird) {
+    ctx.save(); ctx.translate(bird.x, bird.y); ctx.rotate(bird.rot || 0);
+    ctx.shadowColor = '#ffd166'; ctx.shadowBlur = 16;
+    ctx.fillStyle = '#ffd166';
+    ctx.beginPath(); ctx.ellipse(0, 0, bird.r + 3, bird.r, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ff8a3d';
+    ctx.beginPath(); ctx.moveTo(bird.r + 2, 0); ctx.lineTo(bird.r + 12, 4); ctx.lineTo(bird.r + 2, 8); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#0b0e1a';
+    ctx.beginPath(); ctx.arc(bird.r * 0.35, -4, 2.6, 0, 7); ctx.fill();
+    ctx.restore();
+  }
+  if (!started && running) {
+    ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.textAlign = 'center';
+    ctx.font = '700 16px Tajawal, system-ui, sans-serif';
+    ctx.fillText('دوس عشان تبدأ 👆', W/2, H * 0.62);
+  }
+}
+cv.addEventListener('pointerdown', e => { e.preventDefault(); flap(); });
+window.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'ArrowUp') { flap(); e.preventDefault(); } });
+s.onRestart(start);
+window.addEventListener('resize', layout);
+layout(); start();
+</script>
+</body>
+</html>
