@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>سكور — ألعاب تلعبها على طول</title>
+<meta name="description" content="سكور: ألعاب عربية مجانية تلعبها في المتصفح من غير تحميل. حساب واحد يحفظ تقدمك، ولوحة صدارة لكل لعبة.">
+<meta name="theme-color" content="#07080f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237c4dff'/%3E%3Ctext x='32' y='45' font-size='34' text-anchor='middle'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <span class="brand-mark">⚡</span>
+    <span class="brand-text">سكور</span>
+  </a>
+  <div class="search">
+    <span class="search-ico">🔍</span>
+    <input id="q" type="search" placeholder="دوّر على لعبة…" autocomplete="off" aria-label="بحث">
+  </div>
+  <div class="topbar-actions">
+    <button id="btn-account" class="btn btn-ghost" type="button">دخول</button>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="hero-glow"></div>
+    <div class="hero-inner">
+      <p class="hero-kicker">ألعاب من صنعنا — من غير تحميل</p>
+      <h1>العب على طول.<br><span class="grad-text">وسجّل أعلى نتيجة.</span></h1>
+      <p class="hero-sub">١٠ ألعاب كاملة تشتغل على الموبايل واللاب في ثانية. اعمل حساب مجاني ونتايجك تتحفظ في كل جهاز.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="#games">ابدأ اللعب</a>
+        <button class="btn btn-outline" type="button" data-open-signup>اعمل حساب</button>
+      </div>
+      <ul class="hero-stats">
+        <li><b>١٠</b><span>ألعاب</span></li>
+        <li><b>٦</b><span>أقسام</span></li>
+        <li><b>∞</b><span>محاولات</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section" id="games">
+    <div class="section-head">
+      <h2>كل الألعاب</h2>
+      <p id="games-count" class="muted"></p>
+    </div>
+    <div class="chips" id="chips" role="tablist" aria-label="أقسام"></div>
+    <div class="grid" id="grid"></div>
+    <p class="empty" id="empty" hidden>مفيش لعبة بالاسم ده. جرّب كلمة تانية.</p>
+  </section>
+
+  <section class="section my-scores" id="my-scores" hidden>
+    <div class="section-head"><h2>نتايجك</h2><p class="muted">أعلى نتيجة في كل لعبة</p></div>
+    <div class="scorelist" id="scorelist"></div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="foot-brand">⚡ سكور</div>
+  <p>ألعاب سكور كلها من صنع <b>أحمد أيمن</b>.</p>
+  <p class="muted small">اللعب مجاني. الحساب بيحفظ نتايجك وترتيبك في كل لعبة.</p>
+</footer>
+
+<!-- auth modal -->
+<div class="modal" id="auth-modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <button class="modal-x" type="button" data-close aria-label="إغلاق">✕</button>
+    <h3 id="auth-title">حسابك في سكور</h3>
+    <div class="tabs">
+      <button class="tab active" type="button" data-tab="login">دخول</button>
+      <button class="tab" type="button" data-tab="signup">حساب جديد</button>
+    </div>
+    <form id="auth-form" novalidate>
+      <label class="field" data-only-signup hidden>
+        <span>اسم اللاعب</span>
+        <input id="f-name" type="text" maxlength="20" placeholder="اسمك اللي يظهر في الصدارة" autocomplete="nickname">
+      </label>
+      <label class="field">
+        <span>الإيميل</span>
+        <input id="f-email" type="email" required placeholder="you@example.com" autocomplete="email" dir="ltr">
+      </label>
+      <label class="field">
+        <span>كلمة السر</span>
+        <input id="f-pass" type="password" required minlength="6" placeholder="٦ حروف على الأقل" autocomplete="current-password" dir="ltr">
+      </label>
+      <p class="form-msg" id="auth-msg" role="status"></p>
+      <button class="btn btn-primary wide" id="auth-submit" type="submit">دخول</button>
+    </form>
+    <p class="modal-foot muted small">اللعب كضيف شغال من غير حساب — بس النتايج بتتحفظ على الجهاز بس.</p>
+  </div>
+</div>
+
+<!-- profile modal -->
+<div class="modal" id="profile-modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="prof-title">
+    <button class="modal-x" type="button" data-close aria-label="إغلاق">✕</button>
+    <h3 id="prof-title">حسابي</h3>
+    <p class="muted" id="prof-name"></p>
+    <div class="scorelist" id="prof-scores"></div>
+    <button class="btn btn-outline wide" id="btn-logout" type="button">خروج من الحساب</button>
+  </div>
+</div>
+
+<script type="module" src="assets/app.js"></script>
+</body>
+</html>
