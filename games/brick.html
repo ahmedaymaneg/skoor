@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>كاسر الطوب — سكور</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body class="gamepage">
+<div class="gwrap">
+  <header class="ghead" id="ghead"></header>
+  <div class="stage" id="stage"><canvas id="cv"></canvas></div>
+  <div class="ghint" id="ghint"></div>
+</div>
+<script type="module">
+import { startGame, fitCanvas } from '../assets/shell.js';
+
+const s = await startGame('brick', { hint: 'حرّك المضرب بالماوس أو صباعك أو الأسهم. ٣ كرات بس.' });
+const cv = document.getElementById('cv');
+let W = 360, H = 520, ctx = cv.getContext('2d');
+let paddle = { x: 0, w: 96, h: 12 }, ball = { x: 0, y: 0, vx: 0, vy: 0, r: 7 };
+let bricks = [], score = 0, lives = 3, running = false, last = 0, launched = false;
+const COLS = 7, ROWS = 5, HUE = ['#7c4dff','#00e0ff','#28d17c','#ffd166','#ff3d71'];
+
+function layout(){
+  const r = fitCanvas(cv);
+  W = r.w; H = r.h; ctx = r.ctx;
+  paddle.w = Math.min(140, W * 0.28);
+  if (!running) { paddle.x = W/2; }
+  buildBricks();
+  resetBall();
+  draw();
+}
+function buildBricks(){
+  bricks = [];
+  const pad = 6, top = 46, bw = (W - pad * (COLS + 1)) / COLS, bh = 22;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    bricks.push({ x: pad + c * (bw + pad), y: top + r * (bh + pad), w: bw, h: bh, row: r, alive: true });
+  }
+}
+function resetBall(){
+  ball.x = W / 2; ball.y = H * 0.72; ball.vx = 0; ball.vy = 0; launched = false;
+}
+function start(){
+  score = 0; lives = 3; s.setScore(0);
+  buildBricks(); resetBall();
+  paddle.x = W / 2;
+  running = true; last = performance.now();
+  requestAnimationFrame(loop);
+}
+function launch(){
+  if (launched || !running) return;
+  launched = true;
+  const ang = (-Math.PI / 2) + (Math.random() * 0.5 - 0.25);
+  const sp = 330;
+  ball.vx = Math.cos(ang) * sp; ball.vy = Math.sin(ang) * sp;
+}
+function loop(now){
+  const dt = Math.min(0.033, (now - last) / 1000); last = now;
+  if (!running) return;
+  if (!launched) { ball.x = paddle.x; ball.y = H - 60; }
+  else {
+    ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+    if (ball.x < ball.r) { ball.x = ball.r; ball.vx *= -1; }
+    if (ball.x > W - ball.r) { ball.x = W - ball.r; ball.vx *= -1; }
+    if (ball.y < ball.r) { ball.y = ball.r; ball.vy *= -1; }
+    const py = H - 44;
+    if (ball.y + ball.r > py && ball.y < py + paddle.h + 6 &&
+        ball.x > paddle.x - paddle.w/2 - ball.r && ball.x < paddle.x + paddle.w/2 + ball.r && ball.vy > 0) {
+      ball.y = py - ball.r;
+      const hit = (ball.x - paddle.x) / (paddle.w / 2);
+      const sp = Math.min(620, Math.hypot(ball.vx, ball.vy) * 1.04);
+      const ang = -Math.PI/2 + hit * 1.05;
+      ball.vx = Math.cos(ang) * sp; ball.vy = Math.sin(ang) * sp;
+    }
+    for (const b of bricks) {
+      if (!b.alive) continue;
+      if (ball.x + ball.r > b.x && ball.x - ball.r < b.x + b.w && ball.y + ball.r > b.y && ball.y - ball.r < b.y + b.h) {
+        b.alive = false;
+        score += 10 + (ROWS - b.row) * 5;
+        s.setScore(score);
+        const cx = b.x + b.w/2, cy = b.y + b.h/2;
+        if (Math.abs(ball.x - cx) / b.w > Math.abs(ball.y - cy) / b.h) ball.vx *= -1; else ball.vy *= -1;
+        break;
+      }
+    }
+    if (ball.y > H + 30) {
+      lives--;
+      if (lives <= 0) { running = false; draw(); s.finish(score, { rows: ROWS }); return; }
+      resetBall();
+    }
+    if (!bricks.some(b => b.alive)) { running = false; draw(); s.finish(score + 100, { cleared: true }); return; }
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+function draw(){
+  ctx.fillStyle = '#080b18'; ctx.fillRect(0, 0, W, H);
+  for (const b of bricks) {
+    if (!b.alive) continue;
+    ctx.fillStyle = HUE[b.row % HUE.length];
+    ctx.globalAlpha = 0.92;
+    roundRect(b.x, b.y, b.w, b.h, 6); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  // paddle
+  const py = H - 44;
+  ctx.save(); ctx.shadowColor = '#00e0ff'; ctx.shadowBlur = 16;
+  ctx.fillStyle = '#eafcff';
+  roundRect(paddle.x - paddle.w/2, py, paddle.w, paddle.h, 7); ctx.fill();
+  ctx.restore();
+  // ball
+  ctx.save(); ctx.shadowColor = '#7c4dff'; ctx.shadowBlur = 16;
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, 7); ctx.fill();
+  ctx.restore();
+  // lives + hint
+  ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = '700 14px Tajawal, system-ui, sans-serif'; ctx.textAlign = 'right';
+  ctx.fillText('❤'.repeat(Math.max(0, lives)), W - 12, 26);
+  if (!launched && running) {
+    ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,.6)';
+    ctx.font = '600 14px Tajawal, system-ui, sans-serif';
+    ctx.fillText('دوس عشان تطلق الكورة', W/2, H - 14);
+  }
+}
+function roundRect(x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function pointerMove(clientX){
+  const r = cv.getBoundingClientRect();
+  const x = (clientX - r.left) * (W / r.width);
+  paddle.x = Math.max(paddle.w/2, Math.min(W - paddle.w/2, x));
+}
+cv.addEventListener('pointermove', e => { if (e.buttons || e.pointerType === 'touch') pointerMove(e.clientX); });
+cv.addEventListener('pointerdown', e => { pointerMove(e.clientX); launch(); });
+cv.addEventListener('touchmove', e => { pointerMove(e.touches[0].clientX); e.preventDefault(); }, { passive: false });
+window.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft') { paddle.x = Math.max(paddle.w/2, paddle.x - 34); e.preventDefault(); }
+  if (e.key === 'ArrowRight') { paddle.x = Math.min(W - paddle.w/2, paddle.x + 34); e.preventDefault(); }
+  if (e.key === ' ') { launch(); e.preventDefault(); }
+});
+s.onRestart(start);
+window.addEventListener('resize', layout);
+layout(); start();
+</script>
+</body>
+</html>
